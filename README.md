@@ -1,5 +1,8 @@
 # VisionAI — Image Recognition & Model Serving Platform
 
+
+> **Try the deployed application:** [VisionAI — Live Demo](https://visionai-model-serving-platform-fro.vercel.app/)
+
 VisionAI is a full-stack software application for serving computer vision inference through a REST API and web interface. The system provides an end-to-end workflow for image upload, asynchronous-friendly API-based processing, object detection, persistent result storage, and historical result retrieval.
 
 The project is designed as a software engineering implementation rather than a standalone machine learning experiment. It focuses on backend API design, database integration, frontend-backend communication, application structure, persistence, error handling, and containerized deployment, with YOLOv8 integrated as the inference component.
