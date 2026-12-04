@@ -1,11 +1,8 @@
 # VisionAI — Image Recognition & Model Serving Platform
 
+[Live demo](https://visionai-model-serving-platform-fro.vercel.app/) · [Interactive API docs](https://visionai-api-8yu1.onrender.com/docs) · [API health](https://visionai-api-8yu1.onrender.com/health)
 
-> **Try the deployed application:** [VisionAI — Live Demo](https://visionai-model-serving-platform-fro.vercel.app/)
-
-VisionAI is a full-stack software application for serving computer vision inference through a REST API and web interface. The system provides an end-to-end workflow for image upload, asynchronous-friendly API-based processing, object detection, persistent result storage, and historical result retrieval.
-
-The project is designed as a software engineering implementation rather than a standalone machine learning experiment. It focuses on backend API design, database integration, frontend-backend communication, application structure, persistence, error handling, and containerized deployment, with YOLOv8 integrated as the inference component.
+Upload an image to detect objects with YOLOv8n, view the annotated result, and browse recent detections. Vercel serves the HTML, CSS, and JavaScript frontend. Render runs the FastAPI container and PostgreSQL database.
 
 ## Overview
 
@@ -13,7 +10,7 @@ VisionAI allows users to upload an image through a browser-based interface and s
 
 The backend:
 
-1. Receives and stores the uploaded image.
+1. Decodes the upload into a temporary RGB JPEG for inference.
 2. Passes the image to the YOLOv8 inference service.
 3. Processes the returned detections.
 4. Generates an annotated image.
@@ -38,7 +35,7 @@ The following screenshot shows the application after an image has been processed
 
 - Browser-based image selection and preview
 - Multipart file upload through the REST API
-- Server-side image storage
+- Temporary input processing and server-side annotated image storage
 - Support for common image formats
 - Annotated output image generation
 
@@ -136,7 +133,7 @@ POST /predict
 FastAPI receives request
         |
         v
-Image stored in uploads/
+Input converted to a temporary JPEG
         |
         v
 YOLOv8 performs inference
@@ -186,31 +183,16 @@ Historical records displayed
 ## Project Structure
 
 ```text
-ML-Serving-API/
-│
-├── backend/
-│   ├── __init__.py
-│   ├── main.py
-│   ├── model.py
-│   └── database.py
-│
-├── frontend/
-│   ├── index.html
-│   ├── script.js
-│   └── style.css
-│
-├── uploads/
-│   └── sample/
-│       └── ...
-│
+visionai-model-serving-platform/
+├── backend/             # FastAPI routes, inference, and database models
+├── frontend/            # Static UI, Vercel build script and config
+├── uploads/             # Sample images and local annotated results
 ├── visionai-preview.png
-├── yolov8n.pt
+├── yolov8n.pt           # Model weights used by the API
 ├── requirements.txt
 ├── Dockerfile
 ├── docker-compose.yml
-├── .env
-├── .gitignore
-└── README.md
+└── render.yaml          # API and PostgreSQL Blueprint
 ```
 
 The `uploads/` directory contains application-generated image files. For a public repository, avoid committing sensitive or unnecessary uploaded user data.
@@ -294,14 +276,14 @@ Example response:
       "confidence": 0.56
     }
   ],
-  "annotated_image": "uploads/annotated_example.jpg",
+  "annotated_image": "uploads/predicted_ef5be680fe544cf988b4944db1391941.jpg",
   "status": "success"
 }
 ```
 
 ### `GET /history`
 
-Retrieves prediction records stored in PostgreSQL.
+Returns the latest 50 detections in descending timestamp order. Each detected object produces a row. An image with no detections adds no rows. The demo shares this history, including filenames, across visitors.
 
 Example response:
 
@@ -314,14 +296,14 @@ Example response:
       "id": 2,
       "filename": "example.jpg",
       "prediction": "cat",
-      "confidence": "0.87",
+      "confidence": 0.87,
       "timestamp": "2026-05-30T11:29:35.062451"
     },
     {
       "id": 1,
       "filename": "example.jpg",
       "prediction": "person",
-      "confidence": "0.56",
+      "confidence": 0.56,
       "timestamp": "2026-05-30T11:29:35.062451"
     }
   ]
@@ -370,7 +352,7 @@ predictions
 | `id` | Integer | Primary key |
 | `filename` | String | Uploaded image filename |
 | `prediction` | String | Detected object class |
-| `confidence` | String | Detection confidence |
+| `confidence` | Float | Detection confidence |
 | `timestamp` | DateTime | Prediction creation time |
 
 The application uses SQLAlchemy's ORM to represent this table as a Python model.
@@ -471,219 +453,54 @@ Database sessions are closed after requests to avoid leaving connections open.
 
 The frontend checks HTTP responses and catches failed requests. When an API request fails, an appropriate error message is displayed instead of leaving the interface in an inconsistent state.
 
-## CORS Configuration
+## Run locally
 
-The backend currently uses FastAPI's CORS middleware to allow frontend requests during local development.
+Install Git, Docker with Compose, and Python 3 for the static file server. The API image uses Python 3.11 and CPU builds of PyTorch and torchvision.
 
-For production deployment, the allowed origins should be restricted to the actual frontend domain rather than permitting unrestricted origins.
-
-## Local Development
-
-### Prerequisites
-
-Install:
-
-- Python 3.12
-- PostgreSQL
-- Git
-- A modern web browser
-
-### Clone the Repository
-
-```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
-cd ML-Serving-API
+```sh
+git clone https://github.com/VIKASSAGAR891/visionai-model-serving-platform.git
+cd visionai-model-serving-platform
 ```
 
-### Create a Virtual Environment
+Create a local `.env` file in the repository root. Choose a local database password.
 
-Windows:
-
-```bash
-python -m venv venv
-```
-
-Activate:
-
-```bash
-venv\Scripts\activate
-```
-
-### Install Dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-## Environment Configuration
-
-Create a `.env` file in the project root:
-
-```env
+```dotenv
 DB_USER=postgres
-DB_PASSWORD=YOUR_POSTGRES_PASSWORD
-DB_HOST=localhost
-DB_PORT=5432
+DB_PASSWORD=replace_with_a_local_password
 DB_NAME=aivision
-```
-
-Never commit real credentials to GitHub.
-
-Add the following to `.gitignore`:
-
-```gitignore
-.env
-venv/
-__pycache__/
-*.pyc
-```
-
-## PostgreSQL Setup
-
-Create the application database:
-
-```sql
-CREATE DATABASE aivision;
-```
-
-Ensure PostgreSQL is running before starting the backend.
-
-The application creates the required `predictions` table during startup.
-
-## Start the Backend
-
-From the project root:
-
-```bash
-uvicorn backend.main:app --reload
-```
-
-The API will be available at:
-
-```text
-http://127.0.0.1:8000
-```
-
-Swagger UI:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-## Start the Frontend
-
-The frontend can be served using Python's built-in HTTP server:
-
-```bash
-python -m http.server 5500
-```
-
-Open:
-
-```text
-http://127.0.0.1:5500/frontend/
-```
-
-The FastAPI backend should remain running on port `8000`.
-
-## Docker
-
-The application can be containerized to provide a reproducible runtime environment.
-
-The target container architecture is:
-
-```text
-+-----------------------------+
-|       Docker Compose        |
-|                             |
-|  +-----------------------+  |
-|  | FastAPI Application   |  |
-|  | Python + YOLOv8       |  |
-|  +-----------+-----------+  |
-|              |              |
-|              v              |
-|  +-----------------------+  |
-|  | PostgreSQL            |  |
-|  | Persistent Database   |  |
-|  +-----------------------+  |
-+-----------------------------+
-```
-
-### Build
-
-```bash
-docker compose build
-```
-
-### Start
-
-```bash
-docker compose up
-```
-
-Run in detached mode:
-
-```bash
-docker compose up -d
-```
-
-### Stop
-
-```bash
-docker compose down
-```
-
-### Persistent Database Storage
-
-PostgreSQL should use a Docker volume so that prediction history survives container recreation.
-
-When running the application through Docker Compose, the database host should reference the PostgreSQL service name rather than `localhost`.
-
-For example:
-
-```env
-DB_HOST=postgres
 DB_PORT=5432
 ```
 
-## Deployment Considerations
+Start PostgreSQL and the API, then serve the frontend from the same directory.
 
-The current implementation is suitable for development, demonstration, and portfolio deployment.
+```sh
+docker compose up --build -d
+python -m http.server 5500 --bind 127.0.0.1 --directory frontend
+```
 
-For production deployment, the following should be considered:
+Open the [local frontend](http://127.0.0.1:5500/) or [local API docs](http://127.0.0.1:8000/docs). Compose waits for PostgreSQL, and the API creates its table on startup. Stop the frontend with Ctrl+C and run `docker compose down` to stop the containers. The named volume retains the database.
 
-- HTTPS termination
-- Reverse proxy such as Nginx
-- Restricted CORS configuration
-- Authentication and authorization
-- Secure secret management
-- Request validation
-- Upload size restrictions
-- File type validation
-- Filename sanitization
-- API rate limiting
-- Structured logging
-- Monitoring
-- Database backups
-- Health checks
-- Container resource limits
+## Hosted deployment
 
-## Security
+| Component | Source | Configuration |
+|---|---|---|
+| Vercel frontend | `main`, root directory `frontend` | Set `API_BASE_URL` to the Render HTTPS origin. [vercel.json](frontend/vercel.json) runs `node build.mjs` and publishes `dist/`. Rebuild after changing the variable. |
+| Render API | `deploy/vercel-render`, repository root | [render.yaml](render.yaml) builds the Docker image, configures `/health`, and supplies the database connection. Set `ALLOWED_ORIGINS` to the exact Vercel origin without a trailing slash. |
+| Render PostgreSQL | `visionai-db` in the same Blueprint | The API uses the internal `DATABASE_URL`. Each row stores the original filename, class, numeric confidence, and timestamp. |
 
-The application handles uploaded files and database credentials, so production deployments should apply appropriate security controls.
+To reproduce the deployment, create the Render Blueprint first and copy the API URL into the Vercel project. Once Vercel assigns the frontend domain, save that origin on Render and redeploy the API. Publish future changes to the branch each service tracks.
 
-Recommended controls include:
+The free API can take about a minute to wake after inactivity. Annotated JPEGs use the service filesystem and can disappear on restart, redeploy, or spin-down. Free Render PostgreSQL expires 30 days after creation. [Render free-tier details](https://render.com/docs/free)
 
-- Keep `.env` outside version control
-- Validate uploaded file types
-- Restrict upload sizes
-- Sanitize filenames
-- Avoid exposing internal database credentials
-- Restrict PostgreSQL network access
-- Configure CORS for trusted origins only
-- Use HTTPS in production
-- Add authentication for protected endpoints
-- Apply API rate limiting
+## Verify a deployment
+
+Run this from the repository root. In Windows PowerShell, use `curl.exe` for the command.
+
+```sh
+curl -F "file=@uploads/car-967387_1280.png" https://visionai-api-8yu1.onrender.com/predict
+```
+
+The response includes a list of detections and an `annotated_image` path relative to the API origin. Open that path to view the JPEG, then refresh the live demo's history to see the filename and class. The API accepts decodable images up to 16 megapixels.
 
 ## Testing Strategy
 
@@ -770,9 +587,9 @@ The architecture can be extended with:
 7. Model selection and model versioning
 8. Automated unit and integration testing
 9. CI/CD using GitHub Actions
-10. Reverse proxy and HTTPS deployment
+10. API rate limiting
 11. Application monitoring and structured logging
-12. Cloud deployment
+12. Automated deployment smoke tests
 13. Object storage for uploaded images
 14. Background task processing for large inference workloads
 15. Database migrations using Alembic
@@ -822,4 +639,3 @@ This provides a foundation that can be extended into a production-style computer
 ## Author
 
 **Vikas Narlakanti**
-
