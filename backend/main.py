@@ -4,7 +4,10 @@ from backend.database import SessionLocal, Prediction, init_db
 from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime
 from fastapi.staticfiles import StaticFiles
-import shutil
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+from PIL import Image, UnidentifiedImageError
+from fastapi import HTTPException
 import os
 from dotenv import load_dotenv
 
@@ -23,6 +26,7 @@ async def startup_event():
     """Initialize database tables on startup"""
     init_db()
 
+os.makedirs("uploads", exist_ok=True)
 app.mount(
     "/uploads",
     StaticFiles(directory="uploads"),
@@ -31,8 +35,8 @@ app.mount(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=[origin.strip() for origin in os.getenv("ALLOWED_ORIGINS", "*").split(",")],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -49,12 +53,17 @@ async def predict(file: UploadFile = File(...)):
     - **file**: Image file to analyze
     """
 
-    file_path = f"uploads/{file.filename}"
+    with TemporaryDirectory() as tmp:
+        file_path = os.path.join(tmp, f"{uuid4().hex}.jpg")
+        try:
+            with Image.open(file.file) as image:
+                if image.width * image.height > 16_000_000:
+                    raise HTTPException(413, "Image exceeds 16 megapixels")
+                image.convert("RGB").save(file_path, "JPEG")
+        except (OSError, UnidentifiedImageError, Image.DecompressionBombError):
+            raise HTTPException(400, "Please upload a valid image")
 
-    with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-
-    predictions, annotated_image = predict_image(file_path)
+        predictions, annotated_image = predict_image(file_path)
 
     # Save predictions to PostgreSQL database
     db = SessionLocal()

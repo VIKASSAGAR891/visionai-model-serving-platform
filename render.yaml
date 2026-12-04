@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: visionai-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: visionai-db
+          property: connectionString
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: OMP_NUM_THREADS
+        value: "1"
+databases:
+  - name: visionai-db
+    plan: free
+    ipAllowList: []

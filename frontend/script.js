@@ -63,7 +63,7 @@ async function uploadImage() {
     predictBtn.textContent = 'Analyzing...';
     
     try {
-        const response = await fetch('http://127.0.0.1:8000/predict', {
+        const response = await fetch(`${API_BASE}/predict`, {
             method: 'POST',
             body: formData
         });
@@ -111,7 +111,7 @@ function displayResults(data) {
 
     // Image section
     if (data.annotated_image) {
-        const imageUrl = `http://127.0.0.1:8000/${data.annotated_image}`;
+        const imageUrl = `${API_BASE}/${data.annotated_image}`;
         console.log('=== IMAGE LOADING ===');
         console.log('Image URL:', imageUrl);
         console.log('=== END IMAGE ===' );
@@ -169,7 +169,7 @@ function displayResults(data) {
 async function loadHistory() {
     try {
         console.log('Fetching history...');
-        const response = await fetch(`http://127.0.0.1:8000/history?t=${Date.now()}`);
+        const response = await fetch(`${API_BASE}/history?t=${Date.now()}`);
         
         if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);
